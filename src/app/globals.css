@@ -82,3 +82,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+@media (min-width: 768px) {
+  body {
+    padding-left: 4rem;
+  }
+}

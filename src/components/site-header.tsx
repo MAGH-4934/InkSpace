@@ -1,2 +1,51 @@
-import Link from "next/link";import { Search, PenLine, LogIn } from "lucide-react";import { createClient } from "@/lib/supabase/server";import { signOut } from "@/app/actions";
-export async function SiteHeader(){const supabase=await createClient();const {data:{user}}=await supabase.auth.getUser();return <header className="border-b border-rule"><div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8"><Link href="/" className="font-display text-3xl font-semibold tracking-tight">Ink<span className="italic text-accent">Space</span></Link><nav className="hidden items-center gap-7 text-sm text-ink-muted md:flex"><Link href="/blog">Stories</Link><Link href="/categories">Categories</Link><Link href="/tags">Tags</Link><Link href="/about">About</Link></nav><div className="flex items-center gap-3"><Link aria-label="Search" href="/search" className="rounded-full border border-rule p-2.5"><Search className="size-4"/></Link>{user?<><Link href="/write" className="hidden items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-accent-ink sm:flex"><PenLine className="size-4"/> Write</Link><Link href="/dashboard" className="text-sm font-semibold">Dashboard</Link><form action={signOut}><button className="rounded-full border border-rule px-4 py-2 text-sm">Sign out</button></form></>:<Link href="/login" className="flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper"><LogIn className="size-4"/> Sign in</Link>}</div></div></header>}
+import Link from "next/link";
+import { Search } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
+
+export async function SiteHeader() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  let role = "guest";
+  let displayName = "Writer";
+
+  if (user) {
+    const [{ data: roleData }, { data: profile }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
+      supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle()
+    ]);
+
+    role = roleData?.role ?? "contributor";
+    displayName = profile?.display_name || user.email?.split("@")[0] || "Writer";
+  }
+
+  return (
+    <>
+      <WorkspaceSidebar
+        role={role}
+        displayName={displayName}
+        isLoggedIn={!!user}
+      />
+
+      <header className="relative z-30 border-b border-rule bg-paper">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
+          <Link
+            href="/"
+            className="ml-12 whitespace-nowrap font-display text-3xl font-semibold tracking-tight md:ml-0"
+          >
+            Ink<span className="italic text-accent">Space</span>
+          </Link>
+
+          <Link
+            aria-label="Search"
+            href="/search"
+            className="rounded-full border border-rule p-2.5"
+          >
+            <Search className="size-4" />
+          </Link>
+        </div>
+      </header>
+    </>
+  );
+}
