@@ -1,11 +1,56 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
+import { siteUrl } from "@/lib/env";
 
 const slugify = (s: string) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+
+function configuredOrigin(value: string | undefined, assumeHttps = false) {
+  if (!value) return null;
+  try {
+    const url = new URL(value.includes("://") ? value : `${assumeHttps ? "https" : "http"}://${value}`);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+async function getAuthEmailRedirectTo() {
+  const requestHeaders = await headers();
+  const requestOrigin = requestHeaders.get("origin");
+  const requestHost = requestHeaders.get("host")?.toLowerCase();
+
+  if (requestOrigin && requestHost) {
+    const origin = configuredOrigin(requestOrigin);
+    if (origin && new URL(origin).host.toLowerCase() === requestHost) {
+      const hostname = new URL(origin).hostname.toLowerCase();
+      const isLocalDevelopment = process.env.NODE_ENV !== "production" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+      const allowedOrigins = new Set([
+        configuredOrigin(siteUrl),
+        configuredOrigin(process.env.NEXT_PUBLIC_SITE_URL),
+        configuredOrigin(process.env.VERCEL_URL, true),
+        configuredOrigin(process.env.VERCEL_BRANCH_URL, true),
+        configuredOrigin(process.env.NEXT_PUBLIC_VERCEL_URL, true),
+      ].filter((item): item is string => Boolean(item)));
+
+      if (isLocalDevelopment || allowedOrigins.has(origin)) {
+        const callback = new URL("/auth/callback", origin);
+        callback.searchParams.set("next", "/dashboard");
+        return callback.toString();
+      }
+    }
+  }
+
+  const fallback = new URL("/auth/callback", siteUrl);
+  fallback.searchParams.set("next", "/dashboard");
+  return fallback.toString();
+}
 
 export async function signIn(form: FormData) {
   const supabase = await createClient();
@@ -23,13 +68,43 @@ export async function signUp(form: FormData) {
   const password = String(form.get("password") || "");
   if (!name) redirect("/register?error=Please%20enter%20your%20display%20name");
   if (password.length < 8) redirect("/register?error=Password%20must%20be%20at%20least%208%20characters");
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { display_name: name } },
+    options: {
+      data: { display_name: name },
+      emailRedirectTo: await getAuthEmailRedirectTo(),
+    },
   });
   if (error) redirect(`/register?error=${encodeURIComponent(error.message)}`);
-  redirect("/login?message=Account%20created.%20You%20can%20now%20sign%20in.");
+
+  // With email confirmation disabled, Supabase immediately returns a session.
+  if (data.session) redirect("/dashboard");
+
+  redirect("/login?message=Check%20your%20email%20to%20verify%20your%20account.");
+}
+
+export async function resendSignupConfirmation(form: FormData) {
+  const supabase = await createClient();
+  const email = String(form.get("email") || "").trim();
+
+  if (!email) {
+    redirect("/register?error=Please%20enter%20your%20email%20address");
+  }
+
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email,
+    options: {
+      emailRedirectTo: await getAuthEmailRedirectTo(),
+    },
+  });
+
+  if (error) {
+    redirect(`/register?error=${encodeURIComponent(error.message)}`);
+  }
+
+  redirect("/register?message=Confirmation%20email%20sent.%20Check%20your%20inbox.");
 }
 
 export async function signOut() {
@@ -127,16 +202,31 @@ export async function addComment(form: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const article_id = String(form.get("article_id"));
+  const articleId = String(form.get("article_id") || "");
   const body = String(form.get("body") || "").trim();
   if (body.length < 1 || body.length > 5000) {
     redirect("/blog?error=Comment%20must%20be%20between%201%20and%205000%20characters");
   }
 
-  const { error } = await supabase.from("comments").insert({ article_id, user_id: user.id, body });
-  if (error) redirect(`/blog?error=${encodeURIComponent(error.message)}`);
-  revalidatePath("/blog");
-  redirect("/blog?message=Comment%20submitted%20for%20moderation");
+  const { data: article } = await supabase
+    .from("articles")
+    .select("slug")
+    .eq("id", articleId)
+    .eq("status", "published")
+    .maybeSingle();
+
+  if (!article) redirect("/blog?error=Article%20not%20found");
+
+  const { error } = await supabase
+    .from("comments")
+    .insert({ article_id: articleId, user_id: user.id, body });
+
+  if (error) {
+    redirect(`/blog/${encodeURIComponent(article.slug)}?comment=error#comments`);
+  }
+
+  revalidatePath(`/blog/${article.slug}`);
+  redirect(`/blog/${encodeURIComponent(article.slug)}?comment=submitted#comments`);
 }
 
 export async function subscribe(form: FormData) {

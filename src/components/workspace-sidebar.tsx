@@ -47,7 +47,7 @@ export function WorkspaceSidebar({ role, displayName, isLoggedIn }: Props) {
           type="button"
           aria-label="Close navigation backdrop"
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+          className="fixed inset-0 z-50 bg-black/50 md:hidden"
         />
       )}
 
@@ -56,14 +56,14 @@ export function WorkspaceSidebar({ role, displayName, isLoggedIn }: Props) {
         aria-label="Open navigation menu"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="fixed left-4 top-5 z-[60] flex size-10 items-center justify-center rounded-lg border border-rule bg-paper-raised text-ink shadow-sm transition-colors hover:bg-paper md:hidden"
+        className="fixed left-4 top-5 z-40 flex size-10 items-center justify-center rounded-lg border border-rule bg-paper-raised text-ink shadow-sm transition-colors hover:bg-paper md:hidden"
       >
         <Menu size={22} />
       </button>
 
       <aside
         className={[
-          "group fixed left-0 top-0 z-50 flex h-dvh flex-col",
+          "group fixed left-0 top-0 z-[60] flex h-dvh flex-col",
           "border-r border-rule bg-paper-raised shadow-lg",
           "transition-[width,transform] duration-300 ease-in-out",
           "w-72 md:w-16 md:hover:w-64 md:focus-within:w-64",

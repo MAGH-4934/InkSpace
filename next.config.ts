@@ -9,6 +9,7 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
   : undefined;
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["192.168.0.144"],
   // Cache Components is left off on purpose: almost every InkSpace page
   // depends on the signed-in user's session cookie (navbar, bookmarks,
   // comments, dashboards), so the classic dynamic rendering model is simpler
