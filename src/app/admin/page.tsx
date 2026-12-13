@@ -23,7 +23,7 @@ export default async function Admin({ searchParams }: AdminPageProps) {
 
   const [{ data: pending, error: pendingError }, params] = await Promise.all([
     db.from("articles")
-      .select("id,title,excerpt,content,created_at,profiles(display_name)")
+      .select("id,title,excerpt,content,created_at,profiles!articles_author_id_fkey(display_name)")
       .eq("status", "pending")
       .order("created_at", { ascending: true }),
     searchParams,
