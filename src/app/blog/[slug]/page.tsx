@@ -4,8 +4,20 @@ import { addComment } from "@/app/actions";
 import { getProfileDisplayName } from "@/lib/profile";
 
 type ArticlePageProps = { params: Promise<{ slug: string }> };
-
 type ArticleTag = { tags: { name: string; slug: string } };
+
+function ArticleBody({ content }: { content: string }) {
+  return (
+    <div className="space-y-6">
+      {content.split(/\r?\n\s*\r?\n/).filter(Boolean).map((paragraph, index) => {
+        const imageMatch = paragraph.trim().match(/^!\[([^\]]*)\]\((https?:\/\/[^)]+)\)$/);
+        return imageMatch
+          ? <figure key={index} className="my-8"><img src={imageMatch[2]} alt={imageMatch[1]} className="max-h-[620px] w-full rounded-2xl object-contain" /></figure>
+          : <p key={index} className="whitespace-pre-wrap">{paragraph}</p>;
+      })}
+    </div>
+  );
+}
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
@@ -28,29 +40,19 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   return (
     <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-5 py-14 sm:px-8">
-      <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-        {article.categories?.name || "Journal"}
-      </p>
+      <p className="text-xs font-semibold uppercase tracking-widest text-accent">{article.categories?.name || "Journal"}</p>
       <h1 className="mt-4 font-display text-5xl leading-tight sm:text-6xl">{article.title}</h1>
       <p className="mt-5 text-sm text-ink-faint">
-        By {getProfileDisplayName(article.profiles, "InkSpace contributor")} ·{" "}
-        {article.published_at ? new Date(article.published_at).toLocaleDateString() : ""}
+        By {getProfileDisplayName(article.profiles, "InkSpace contributor")} · {article.published_at ? new Date(article.published_at).toLocaleDateString() : ""}
       </p>
-      {article.cover_image_url && (
-        <img src={article.cover_image_url} alt="" className="mt-9 max-h-[480px] w-full rounded-2xl object-cover" />
-      )}
+      {article.cover_image_url && <img src={article.cover_image_url} alt="" className="mt-9 max-h-[480px] w-full rounded-2xl object-cover" />}
       <article className="prose prose-lg mt-10 max-w-none font-serif dark:prose-invert">
-        <p className="lead">{article.excerpt}</p>
-        {String(article.content ?? "")
-          .split(/\r?\n\s*\r?\n/)
-          .filter(Boolean)
-          .map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        {article.excerpt && <p className="lead">{article.excerpt}</p>}
+        <ArticleBody content={String(article.content ?? "")} />
       </article>
       <div className="mt-10 flex flex-wrap gap-2">
         {(article.article_tags as ArticleTag[] | null)?.map(({ tags }) => (
-          <a key={tags.slug} href={`/tags/${tags.slug}`} className="rounded-full border border-rule px-3 py-1 text-xs">
-            #{tags.name}
-          </a>
+          <a key={tags.slug} href={`/tags/${tags.slug}`} className="rounded-full border border-rule px-3 py-1 text-xs">#{tags.name}</a>
         ))}
       </div>
       <section id="comments" className="mt-16 border-t border-rule pt-10">
