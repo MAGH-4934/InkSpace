@@ -23,7 +23,7 @@ export default async function Admin({ searchParams }: AdminPageProps) {
 
   const [{ data: pending, error: pendingError }, params] = await Promise.all([
     db.from("articles")
-      .select("id,title,excerpt,created_at,profiles(display_name)")
+      .select("id,title,excerpt,content,created_at,profiles(display_name)")
       .eq("status", "pending")
       .order("created_at", { ascending: true }),
     searchParams,
@@ -34,7 +34,7 @@ export default async function Admin({ searchParams }: AdminPageProps) {
       <p className="text-xs font-semibold uppercase tracking-widest text-accent">Editorial workspace</p>
       <h1 className="mt-3 font-display text-5xl">Review submissions</h1>
       <p className="mt-3 max-w-2xl text-sm text-ink-muted">
-        Read each submission and decide whether it is ready to appear publicly on InkSpace.
+        Read each complete submission before deciding whether it is ready to appear publicly on InkSpace.
         Contributors can see the decision in their dashboard.
       </p>
 
@@ -73,6 +73,15 @@ export default async function Admin({ searchParams }: AdminPageProps) {
                 {article.excerpt}
               </p>
             )}
+
+            <div className="mt-5 rounded-xl border border-rule bg-paper p-5">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-ink-faint">
+                Full article
+              </p>
+              <div className="max-h-[32rem] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-7 text-ink">
+                {article.content}
+              </div>
+            </div>
 
             <div className="mt-6 flex flex-wrap gap-3">
               <form action={reviewArticle}>
