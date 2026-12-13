@@ -1,1 +1,109 @@
-import {getProfileDisplayName} from "@/lib/profile";import {redirect} from "next/navigation";import {createClient} from "@/lib/supabase/server";export default async function Admin(){const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect("/login");const {data:roles}=await db.from("user_roles").select("role").eq("user_id",user.id);if(!roles?.some(r=>r.role==="admin"||r.role==="editor"))redirect("/dashboard");const {data:pending}=await db.from("articles").select("id,title,created_at,profiles(display_name)").eq("status","pending").order("created_at");return <main id="main" className="mx-auto min-h-[60vh] w-full max-w-5xl px-5 py-16"><p className="text-xs font-semibold uppercase tracking-widest text-accent">Editorial workspace</p><h1 className="mt-3 font-display text-5xl">Review submissions</h1><p className="mt-3 text-sm text-ink-muted">Pending articles are listed below. Publication approval can be performed securely in Supabase until the editorial action interface is configured.</p><div className="mt-8 divide-y divide-rule rounded-xl border border-rule">{pending?.length?pending.map(a=><div key={a.id} className="p-5"><p className="font-semibold">{a.title}</p><p className="mt-1 text-xs text-ink-faint">By {getProfileDisplayName(a.profiles, "Contributor")} · {new Date(a.created_at).toLocaleDateString()}</p></div>):<p className="p-6 text-sm text-ink-muted">No pending submissions.</p>}</div></main>}
+import { getProfileDisplayName } from "@/lib/profile";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { reviewArticle } from "@/app/actions";
+
+type AdminPageProps = {
+  searchParams: Promise<{ error?: string; message?: string }>;
+};
+
+export default async function Admin({ searchParams }: AdminPageProps) {
+  const db = await createClient();
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: roles, error: rolesError } = await db
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+
+  if (rolesError || !roles?.some((item) => item.role === "admin" || item.role === "editor")) {
+    redirect("/dashboard");
+  }
+
+  const [{ data: pending, error: pendingError }, params] = await Promise.all([
+    db.from("articles")
+      .select("id,title,excerpt,created_at,profiles(display_name)")
+      .eq("status", "pending")
+      .order("created_at", { ascending: true }),
+    searchParams,
+  ]);
+
+  return (
+    <main id="main" className="mx-auto min-h-[60vh] w-full max-w-5xl px-5 py-16">
+      <p className="text-xs font-semibold uppercase tracking-widest text-accent">Editorial workspace</p>
+      <h1 className="mt-3 font-display text-5xl">Review submissions</h1>
+      <p className="mt-3 max-w-2xl text-sm text-ink-muted">
+        Read each submission and decide whether it is ready to appear publicly on InkSpace.
+        Contributors can see the decision in their dashboard.
+      </p>
+
+      {params.error && (
+        <p role="alert" className="mt-6 rounded-lg bg-red-100 p-3 text-sm text-red-800">
+          {params.error}
+        </p>
+      )}
+      {params.message && (
+        <p role="status" className="mt-6 rounded-lg bg-green-100 p-3 text-sm text-green-800">
+          {params.message}
+        </p>
+      )}
+      {pendingError && (
+        <p role="alert" className="mt-6 rounded-lg bg-red-100 p-3 text-sm text-red-800">
+          Unable to load submissions: {pendingError.message}
+        </p>
+      )}
+
+      <div className="mt-8 space-y-5">
+        {pending?.length ? pending.map((article) => (
+          <article key={article.id} className="rounded-2xl border border-rule bg-paper-raised p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-accent">Pending review</p>
+                <h2 className="mt-2 font-display text-2xl">{article.title}</h2>
+                <p className="mt-2 text-xs text-ink-faint">
+                  By {getProfileDisplayName(article.profiles, "Contributor")} ·{" "}
+                  {new Date(article.created_at).toLocaleDateString()}
+                </p>
+              </div>
+            </div>
+
+            {article.excerpt && (
+              <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed text-ink-muted">
+                {article.excerpt}
+              </p>
+            )}
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <form action={reviewArticle}>
+                <input type="hidden" name="article_id" value={article.id} />
+                <button
+                  name="decision"
+                  value="approve"
+                  className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink"
+                >
+                  Approve and publish
+                </button>
+              </form>
+              <form action={reviewArticle}>
+                <input type="hidden" name="article_id" value={article.id} />
+                <button
+                  name="decision"
+                  value="reject"
+                  className="rounded-full border border-rule px-5 py-2.5 text-sm font-semibold"
+                >
+                  Reject submission
+                </button>
+              </form>
+            </div>
+          </article>
+        )) : !pendingError ? (
+          <div className="rounded-2xl border border-dashed border-rule p-10 text-center">
+            <h2 className="font-display text-2xl">All caught up.</h2>
+            <p className="mt-2 text-sm text-ink-muted">There are no articles waiting for editorial review.</p>
+          </div>
+        ) : null}
+      </div>
+    </main>
+  );
+}
