@@ -121,6 +121,7 @@ export async function saveArticle(form: FormData) {
   const title = String(form.get("title") || "").trim();
   const content = String(form.get("content") || "").trim();
   const excerpt = String(form.get("excerpt") || "").trim();
+  const coverImageUrl = String(form.get("cover_image_url") || "").trim() || null;
   const category = String(form.get("category_id") || "") || null;
   const status = String(form.get("intent") || "draft") === "submit" ? "pending" : "draft";
 
@@ -135,6 +136,7 @@ export async function saveArticle(form: FormData) {
     slug,
     excerpt,
     content,
+    cover_image_url: coverImageUrl,
     category_id: category,
     status,
   });
