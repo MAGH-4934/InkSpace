@@ -53,7 +53,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           </a>
         ))}
       </div>
-      <section className="mt-16 border-t border-rule pt-10">
+      <section id="comments" className="mt-16 border-t border-rule pt-10">
         <h2 className="font-display text-3xl">Conversation</h2>
         <p className="mt-2 text-sm text-ink-muted">Comments are reviewed before appearing publicly.</p>
         <form action={addComment} className="mt-5 space-y-3">

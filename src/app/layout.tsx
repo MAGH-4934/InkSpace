@@ -101,7 +101,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${fraunces.variable} ${newsreader.variable} ${instrument.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col md:pl-16">
         <a href="#main" className="sr-only focus:not-sr-only">
           Skip to content
         </a>

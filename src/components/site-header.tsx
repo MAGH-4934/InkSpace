@@ -11,12 +11,17 @@ export async function SiteHeader() {
   let displayName = "Writer";
 
   if (user) {
-    const [{ data: roleData }, { data: profile }] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
+    const [{ data: roleRows }, { data: profile }] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", user.id),
       supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle()
     ]);
 
-    role = roleData?.role ?? "contributor";
+    const assignedRoles = new Set((roleRows ?? []).map((row) => row.role));
+    role = assignedRoles.has("admin")
+      ? "admin"
+      : assignedRoles.has("editor")
+        ? "editor"
+        : "contributor";
     displayName = profile?.display_name || user.email?.split("@")[0] || "Writer";
   }
 
